@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Usage Tracker</title>
+<style>
+:root{
+  --bg:#1a1a19;--surface:#242423;--surface2:#2c2c2a;--line:#3a3936;
+  --text:#f3efe6;--muted:#a8a296;--faint:#7d786e;
+  --clay:#d97757;--clay-soft:rgba(217,119,87,.16);
+  --ok:#8fb573;--warn:#e0a84f;--bad:#e5645a;
+  --r:14px;--ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:720px;margin:0 auto;padding:40px 20px 56px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+h1{font-size:17px;font-weight:600;margin:0;display:flex;align-items:center;gap:10px;letter-spacing:-.01em}
+h1 svg{color:var(--clay)}
+.badge{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.raw{color:var(--warn);border-color:rgba(224,168,79,.4);background:rgba(224,168,79,.08)}
+.badge.cal{color:var(--ok);border-color:rgba(143,181,115,.4);background:rgba(143,181,115,.08)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;padding:32px 28px}
+.label{color:var(--muted);font-size:13px;margin:0}
+.big{font-size:clamp(48px,11vw,80px);font-weight:600;letter-spacing:-.035em;line-height:1;margin:10px 0 8px}
+.big .unit{font-size:.28em;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:6px}
+.sub{color:var(--muted);margin:0}
+.sub b{color:var(--text);font-weight:600}
+.ring{position:relative;width:148px;height:148px}
+.ring svg{transform:rotate(-90deg);display:block}
+.ring circle{fill:none;stroke-width:10}
+.ring .track{stroke:var(--surface2)}
+.ring .arc{stroke:var(--clay);stroke-linecap:round;transition:stroke-dashoffset .9s var(--ease),stroke .3s}
+.ring .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .pct{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.ring .cap{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.stat{padding:16px 18px}
+.stat .v{font-size:22px;font-weight:600;margin-top:2px;letter-spacing:-.02em}
+.today{margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.bar{height:10px;border-radius:999px;background:var(--surface2);margin:14px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--ok);transition:width .9s var(--ease),background-color .3s}
+.over{color:var(--bad)}.warn{color:var(--warn)}.good{color:var(--ok)}
+.settings{margin-top:12px}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+input{width:100%;padding:10px 12px;font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums;transition:border-color .2s}
+input::placeholder{color:var(--faint)}
+input:hover{border-color:#4a4945}
+input:focus-visible,button:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-color:var(--clay)}
+.hint{font-size:12px;color:var(--faint);margin-top:6px;min-height:18px}
+button{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;font:inherit;font-size:14px;font-weight:500;color:#1a1a19;background:var(--clay);border:0;border-radius:10px;cursor:pointer;transition:filter .2s,transform .1s}
+button:hover{filter:brightness(1.08)}
+button:active{transform:scale(.98)}
+button[disabled]{cursor:progress;filter:saturate(.6)}
+.spin{width:14px;height:14px;border:2px solid rgba(26,26,25,.35);border-top-color:#1a1a19;border-radius:50%;display:none;animation:r .7s linear infinite}
+button[disabled] .spin{display:block}
+@keyframes r{to{transform:rotate(360deg)}}
+.note{font-size:12px;color:var(--faint);margin-top:20px}
+.err{color:var(--bad)}
+@media (max-width:620px){
+  .hero{grid-template-columns:1fr;justify-items:start}
+  .grid,.fields{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:2s!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.6 6.2L20 6l-4.4 4.8L22 12l-6.4 1.2L20 18l-6.4-2.2L12 22l-1.6-6.2L4 18l4.4-4.8L2 12l6.4-1.2L4 6l6.4 2.2z"/></svg>Claude Code budget</h1>
+  </header>
+
+<section class="card hero" aria-live="polite">
+  <div>
+    <p class="label">You can spend per work day</p>
+    <div class="big"><span id="per">$0.00</span><span class="unit">/ day</span></div>
+    <p class="sub"><b id="remaining">$0.00</b> left of <span id="budgetLbl">$500</span> over <span id="daysLbl">0</span> work days</p>
+  </div>
+  <div class="ring" role="img" id="ringWrap" aria-label="Month spend">
+    <svg width="148" height="148" viewBox="0 0 148 148"><circle class="track" cx="74" cy="74" r="64"/><circle class="arc" id="arc" cx="74" cy="74" r="64"/></svg>
+    <div class="mid"><span class="pct" id="pct">0%</span><span class="cap">of month used</span></div>
+  </div>
+</section>
+
+<div class="grid">
+  <div class="card stat"><p class="label">Spent this month</p><div class="v" id="spent">$0.00</div></div>
+  <div class="card stat"><p class="label">Remaining</p><div class="v" id="leftV">$0.00</div></div>
+  <div class="card stat"><p class="label">Work days left</p><div class="v" id="daysV">0</div></div>
+</div>
+
+<section class="card settings">
+  <p class="label">Type from Settings › Usage. Saved in this browser, updates instantly.</p>
+  <div class="fields">
+    <div><label for="actual">Re-calibrate: real spent from Settings ($), press Enter</label><input id="actual" type="number" min="0" step="0.01" inputmode="decimal" placeholder="From Settings › Usage"><div class="hint">Claude Settings › Usage</div></div>
+    <div><label for="budget">Monthly budget ($)</label><input id="budget" type="number" min="0" step="1" inputmode="decimal"><div class="hint">Resets on the 1st</div></div>
+    <div><label for="days">Work days left</label><input id="days" type="number" min="1" step="1" inputmode="numeric"><div class="hint" id="daysHint"></div></div>
+  </div>
+</section>
+
+</main>
+<script>
+const $=id=>document.getElementById(id), usd=n=>(n<0?'-$':'$')+Math.abs(n).toFixed(2);
+const n=new Date();let d=0;for(let i=n.getDate();i<=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();i++){const w=new Date(n.getFullYear(),n.getMonth(),i).getDay();if(w&&w<6)d++}
+$('days').value=localStorage.days||d;$('budget').value=localStorage.budget||500;$('actual').value=localStorage.actual||'';
+$('daysHint').textContent=`${d} weekdays left incl. today`;
+const C=2*Math.PI*64;$('arc').style.strokeDasharray=C;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches, shown={};
+function tween(id,to){const from=shown[id]??0;shown[id]=to;
+  if(calm){$(id).textContent=usd(to);return}
+  const t0=performance.now();(function f(t){const p=Math.min((t-t0)/400,1),e=1-Math.pow(1-p,3);$(id).textContent=usd(from+(to-from)*e);if(p<1)requestAnimationFrame(f)})(t0)}
+function render(){
+  for(const k of ['days','budget','actual'])localStorage[k]=$(k).value;
+  const b=Math.max(+$('budget').value||0,0),days=Math.max(+$('days').value||1,1),spent=Math.max(+$('actual').value||0,0);
+  const left=b-spent,per=Math.max(left/days,0),mp=b?spent/b:1;
+  tween('per',per);tween('remaining',left);tween('spent',spent);tween('leftV',left);
+  $('daysV').textContent=days;$('budgetLbl').textContent=usd(b).replace('.00','');$('daysLbl').textContent=days;
+  $('remaining').className=left<0?'over':'';$('leftV').className='v '+(left<0?'over':'');
+  $('arc').style.strokeDashoffset=C*(1-Math.min(mp,1));
+  $('arc').style.stroke=mp>1?'var(--bad)':mp>.85?'var(--warn)':'var(--clay)';
+  $('pct').textContent=Math.round(mp*100)+'%';
+  $('ringWrap').setAttribute('aria-label',`${Math.round(mp*100)}% of monthly budget used`);
+}
+for(const k of ['days','budget','actual'])$(k).oninput=render;
+render();
+</script>
+</body>
+</html>
